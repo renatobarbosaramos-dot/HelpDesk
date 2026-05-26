@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Desk - Painel Online Real-Time</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --bg-global: #f4f6f9;
+            --azul-cliente: #007bff;
+            --azul-hover: #0056b3;
+            --dark-tecnico: #1e2229;
+            --dark-card: #282c34;
+        }
+
+        body { 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+            background: var(--bg-global); 
+            color: #333; 
+            margin: 0; 
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .window-container {
+            width: 100%;
+            max-width: 650px;
+            margin: 20px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ambiente {
+            display: none;
+            flex-direction: column;
+            padding: 24px;
+            box-sizing: border-box;
+        }
+
+        .ambiente.active {
+            display: flex;
+        }
+
+        #ambiente-cliente {
+            background: white;
+        }
+
+        .header-cliente {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #f0f2f5;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .header-cliente h2 {
+            color: var(--azul-cliente);
+            margin: 0;
+            font-size: 1.3em;
+        }
+
+        .btn-ir-tecnico {
+            background: #343a40;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 0.85em;
+        }
+
+        #tela-senha {
+            background: #212529;
+            color: white;
+            text-align: center;
+        }
+
+        #ambiente-tecnico {
+            background: var(--dark-tecnico);
+            color: #fff;
+        }
+
+        .header-tecnico {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #2c313c;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .header-tecnico h2 {
+            color: #61afef;
+            margin: 0;
+            font-size: 1.3em;
+        }
+
+        .btn-sair-tecnico {
+            background: #e06c75;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 0.85em;
+        }
+
+        .secao-form {
+            background: #f8f9fa;
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #e9ecef;
+        }
+
+        #ambiente-tecnico .secao-form, #tela-senha .secao-form {
+            background: var(--dark-card);
+            border: 1px solid #2c313c;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            font-size: 0.85em;
+            margin-top: 12px;
+            color: #555;
+        }
+
+        #ambiente-tecnico label, #tela-senha label {
+            color: #abb2bf;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-top: 6px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+            background: white;
+            color: #333;
+        }
+
+        #ambiente-tecnico select, #ambiente-tecnico input[type="text"], #tela-senha input {
+            background: var(--dark-tecnico);
+            border-color: #4b5263;
+            color: white;
+        }
+
+        .btn-acao {
+            width: 100%;
+            padding: 14px;
+            margin-top: 15px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .btn-cliente-enviar { background: var(--azul-cliente); color: white; }
+        .btn-status-pendente { background: #98c379; color: #1e2229; }
+        .btn-status-andamento { background: #e5c07b; color: #1e2229; }
+
+        .scroll-container {
+            max-height: 350px;
+            overflow-y: auto;
+            margin-top: 10px;
+            padding-right: 5px;
+        }
+
+        .card-chamado {
+            border: 1px solid #eee;
+            border-left: 5px solid var(--azul-cliente);
+            padding: 14px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            background: #fff;
+            color: #333;
+        }
+
+        #ambiente-tecnico .card-chamado {
+            background: var(--dark-card);
+            border: 1px solid #2c313c;
+            border-left: 5px solid #61afef;
+            color: white;
+        }
+
+        .badge-status {
+            font-size: 0.75em;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .txt-descricao {
+            font-style: italic;
+            color: #555;
+            font-size: 0.95em;
+            margin: 10px 0;
+            background: #fdfdfd;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #f0f0f0;
+        }
+
+        #ambiente-tecnico .txt-descricao {
+            background: var(--dark-tecnico);
+            color: #abb2bf;
+            border-color: #2c313c;
+        }
+
+        .status-nuvem {
+            font-size: 0.8em;
+            text-align: center;
+            color: #98c379;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        @media (max-width: 480px) {
+            body { padding: 0; }
+            .window-container { margin: 0; border-radius: 0; min-height: 100vh; }
+            .ambiente { min-height: 100vh; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="window-container">
+
+        <div id="ambiente-cliente" class="ambiente active">
+            <div class="header-cliente">
+                <h2>🙋‍♂️ Área do Usuário</h2>
+                <button class="btn-ir-tecnico" onclick="irParaTelaSenha()">
+                    🔒 Área Técnica
+                </button>
+            </div>
+
+            <div class="secao-form">
+                <label>Seu ID de Usuário</label>
+                <input type="number" id="userId" placeholder="Ex: 123" oninput="renderizarListaCliente()">
+
+                <label>Seu Nome</label>
+                <input type="text" id="userName" placeholder="Insira seu nome completo">
+
+                <label>O que está acontecendo?</label>
+                <textarea id="userDesc" rows="3" placeholder="Descreva o problema..."></textarea>
+
+                <button class="btn-acao btn-cliente-enviar" onclick="enviarNovoChamado()">
+                    Enviar Chamado
+                </button>
+            </div>
+
+            <h3 style="margin-top: 10px; color: #495057;">Histórico de Chamados</h3>
+            <div id="listaCliente" class="scroll-container"></div>
+        </div>
+
+        <div id="tela-senha" class="ambiente">
+            <h2 style="color: #e5c07b;">🔒 Controle de Acesso Técnico</h2>
+            <p style="color: #abb2bf; font-size: 0.9em;">Este ambiente é restrito. Por favor, digite a credencial de acesso.</p>
+            
+            <div class="secao-form">
+                <label>Senha do Técnico</label>
+                <input type="password" id="inputSenhaTecnico" placeholder="Digite a senha aqui">
+                <div id="erro-senha" style="color: #e06c75; font-size: 0.85em; margin-top: 8px; display: none; font-weight: bold;">❌ Senha incorreta! Tente novamente.</div>
+                
+                <button class="btn-acao" style="background: #28a745; color: white;" onclick="verificarSenhaTecnica()">Entrar no Painel</button>
+                <button class="btn-acao" style="background: #6c757d; color: white; margin-top: 10px;" onclick="voltarParaCliente()">Voltar para o Início</button>
+            </div>
+        </div>
+
+        <div id="ambiente-tecnico" class="ambiente">
+            <div class="header-tecnico">
+                <h2>🛠️ Painel Técnico</h2>
+                <button class="btn-sair-tecnico" onclick="voltarParaCliente()">
+                    🚪 Sair
+                </button>
+            </div>
+
+            <div class="status-nuvem" id="txt-status-conexao">🟡 Conectando ao Banco de Dados...</div>
+
+            <div class="secao-form">
+                <label>🔍 Filtrar por ID do Cliente:</label>
+                <select id="filtroTecnico" onchange="renderizarListaTecnico()">
+                    <option value="todos">Todos os Chamados</option>
+                </select>
+            </div>
+
+            <h3 style="margin-top: 10px; color: #61afef;">Fila de Atendimento</h3>
+            <div id="listaTecnico" class="scroll-container"></div>
+        </div>
+
+    </div>
+
+    <script>
+        // =========================================================================
+        // CONFIGURAÇÃO DO CONFIG DO FIREBASE (CORRIGIDO)
+        // =========================================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBmzVP3SstHp3bQwlI9eHIZqhYY1_099fY",
+            authDomain: "servicedesk-ebc3d.firebaseapp.com",
+            databaseURL: "https://servicedesk-ebc3d-default-rtdb.firebaseio.com",
+            projectId: "servicedesk-ebc3d",
+            storageBucket: "servicedesk-ebc3d.firebasestorage.app",
+            messagingSenderId: "534170581287",
+            appId: "1:534170581287:web:9f5aa1ec1adef06939d102"
+        };
+
+        // Inicialização do Firebase com monitoramento de erros
+        try {
+            firebase.initializeApp(firebaseConfig);
+            var dbRef = firebase.database().ref('chamados');
+            document.getElementById('txt-status-conexao').innerText = "🟢 Sincronizado com a Nuvem Real-Time";
+        } catch (error) {
+            console.error("Erro ao inicializar Firebase:", error);
+            document.getElementById('txt-status-conexao').innerText = "🔴 Erro na conexão";
+            alert("Erro crítico ao inicializar o banco de dados.");
+        }
+
+        let dbChamados = [];
+        const CREDENCIAL_TECNICA = "rbr";
+
+        // ESCUTADOR GLOBAL EM TEMPO REAL
+        if (dbRef) {
+            dbRef.on('value', (snapshot) => {
+                const dadosNuvem = snapshot.val();
+                dbChamados = [];
+                
+                if (dadosNuvem) {
+                    Object.keys(dadosNuvem).forEach(key => {
+                        dbChamados.push({ firebaseKey: key, ...dadosNuvem[key] });
+                    });
+                }
+                
+                renderizarListaCliente();
+                sincronizarFiltroSelecao();
+                renderizarListaTecnico();
+            }, (error) => {
+                console.error("Erro de permissão do Firebase:", error);
+                alert("Bloqueio de Leitura: Verifique as regras (Rules) no console do Firebase.");
+            });
+        }
+
+        // Navegação de Telas
+        function irParaTelaSenha() {
+            document.getElementById('ambiente-cliente').classList.remove('active');
+            document.getElementById('tela-senha').classList.add('active');
+            document.getElementById('inputSenhaTecnico').value = "";
+            document.getElementById('erro-senha').style.display = "none";
+        }
+
+        function verificarSenhaTecnica() {
+            const senhaDigitada = document.getElementById('inputSenhaTecnico').value;
+            if (senhaDigitada === CREDENCIAL_TECNICA) {
+                document.getElementById('tela-senha').classList.remove('active');
+                document.getElementById('ambiente-tecnico').classList.add('active');
+                renderizarListaTecnico();
+            } else {
+                document.getElementById('erro-senha').style.display = "block";
+            }
+        }
+
+        function voltarParaCliente() {
+            document.getElementById('tela-senha').classList.remove('active');
+            document.getElementById('ambiente-tecnico').classList.remove('active');
+            document.getElementById('ambiente-cliente').classList.add('active');
+            document.getElementById('userId').value = "";
+            document.getElementById('userName').value = "";
+            renderizarListaCliente();
+        }
+
+        // Funções de Negócio enviando direto para a nuvem
+        function enviarNovoChamado() {
+            const id = document.getElementById('userId').value.trim();
+            const nome = document.getElementById('userName').value.trim();
+            const desc = document.getElementById('userDesc').value.trim();
+
+            if (!id || !nome || !desc) {
+                alert("Por favor, preencha todos os campos antes de enviar.");
+                return;
+            }
+
+            const novoChamado = {
+                codigo: id,
+                nome: nome,
+                tecnico: "",
+                descricao: desc,
+                status: "Pendente",
+                relatorio: "",
+                data: new Date().toLocaleString('pt-BR')
+            };
+
+            dbRef.push(novoChamado)
+                .then(() => {
+                    document.getElementById('userDesc').value = "";
+                    alert("Chamado enviado com sucesso para a nuvem técnica!");
+                })
+                .catch((error) => {
+                    console.error("Erro ao gravar no Firebase:", error);
+                    alert("Erro ao gravar chamado. Verifique suas regras de escrita.");
+                });
+        }
+
+        function assumirChamado(firebaseKey) {
+            firebase.database().ref('chamados/' + firebaseKey).update({
+                status: "Andamento"
+            }).catch(err => alert("Erro ao assumir chamado: " + err.message));
+        }
+
+        function finalizarChamado(firebaseKey) {
+            const campoTecnico = document.getElementById(`tecnico-${firebaseKey}`);
+            const campoRelatorio = document.getElementById(`relatorio-${firebaseKey}`);
+            
+            const nomeTecnico = campoTecnico ? campoTecnico.value.trim() : "";
+            const textoRelatorio = campoRelatorio ? campoRelatorio.value.trim() : "";
+
+            if (!nomeTecnico) {
+                alert("Por favor, preencha o Nome do Técnico responsável!");
+                return;
+            }
+            if (!textoRelatorio) {
+                alert("Por favor, preencha o Relatório Técnico do serviço!");
+                return;
+            }
+
+            firebase.database().ref('chamados/' + firebaseKey).update({
+                status: "Concluido",
+                tecnico: nomeTecnico,
+                relatorio: textoRelatorio
+            }).catch(err => alert("Erro ao finalizar chamado: " + err.message));
+        }
+
+        // Renderização das Interfaces
+        function renderizarListaCliente() {
+            const idFiltro = document.getElementById('userId').value;
+            const espacoLista = document.getElementById('listaCliente');
+            if (!espacoLista) return;
+            espacoLista.innerHTML = "";
+
+            if (!idFiltro) {
+                espacoLista.innerHTML = "<p style='color:#777; font-size:0.9em; text-align:center;'>Insira seu ID para consultar o histórico em tempo real.</p>";
+                return;
+            }
+
+            const filtrados = dbChamados.filter(c => c.codigo === idFiltro);
+            if (filtrados.length === 0) {
+                espacoLista.innerHTML = "<p style='color:#777; font-size:0.9em; text-align:center;'>Nenhum chamado registrado para este ID.</p>";
+                return;
+            }
+
+            filtrados.reverse().forEach(c => {
+                let corStatus = c.status === 'Concluido' ? '#28a745' : (c.status === 'Andamento' ? '#ffc107' : '#007bff');
+                
+                let blocoRelatorio = "";
+                if (c.status === 'Concluido') {
+                    blocoRelatorio = `
+                        <div style="font-size:0.85em; color:#495057; background:#e9ecef; padding:10px; border-radius:6px; margin-top:8px; border:1px solid #ced4da; line-height:1.4;">
+                            <div><b>👤 Técnico Responsável:</b> ${c.tecnico}</div>
+                            <div style="margin-top:4px;"><b>📋 Relatório do Serviço:</b> ${c.relatorio}</div>
+                        </div>
+                    `;
+                }
+
+                espacoLista.innerHTML += `
+                    <div class="card-chamado" style="border-left-color: ${corStatus}">
+                        <span class="badge-status" style="background:${corStatus}; color:white;">${c.status}</span>
+                        <div style="margin-top: 8px; font-size: 0.9em;"><b>Usuário:</b> ${c.nome} (ID: ${c.codigo})</div>
+                        <div class="txt-descricao">${c.descricao}</div>
+                        ${blocoRelatorio}
+                        <small style="color:#aaa; display:block; margin-top:5px;">Data de registro: ${c.data}</small>
+                    </div>
+                `;
+            });
+        }
+
+        function sincronizarFiltroSelecao() {
+            const seletor = document.getElementById('filtroTecnico');
+            if (!seletor) return;
+            
+            const selecaoAtual = seletor.value;
+            const codigosUnicos = [...new Set(dbChamados.map(c => c.codigo))];
+
+            seletor.innerHTML = '<option value="todos">Todos os Chamados</option>';
+            codigosUnicos.forEach(id => {
+                seletor.innerHTML += `<option value="${id}">Usuário ID: ${id}</option>`;
+            });
+
+            if (codigosUnicos.includes(selecaoAtual) || selecaoAtual === "todos") {
+                seletor.value = selecaoAtual;
+            }
+        }
+
+        function renderizarListaTecnico() {
+            const alvo = document.getElementById('listaTecnico');
+            const seletor = document.getElementById('filtroTecnico');
+            if (!alvo || !seletor) return;
+
+            const filtroAtivo = seletor.value;
+            alvo.innerHTML = "";
+
+            let filaFiltrada = filtroAtivo === "todos" ? dbChamados : dbChamados.filter(c => c.codigo === filtroAtivo);
+
+            if (filaFiltrada.length === 0) {
+                alvo.innerHTML = "<p style='color:#abb2bf; text-align:center; font-size:0.9em;'>Nenhum chamado localizado.</p>";
+                return;
+            }
+
+            filaFiltrada.slice().reverse().forEach(c => {
+                let layoutAcao = "";
+                
+                if (c.status === "Pendente") {
+                    layoutAcao = `<button class="btn-acao btn-status-pendente" onclick="assumirChamado('${c.firebaseKey}')">🛠️ Assumir Atendimento</button>`;
+                } else if (c.status === "Andamento") {
+                    layoutAcao = `
+                        <label style="margin-top:12px; margin-bottom:4px; display:block;">👤 Nome do Técnico Responsável:</label>
+                        <input type="text" id="tecnico-${c.firebaseKey}" placeholder="Quem está atendendo?">
+
+                        <label style="margin-top:12px; margin-bottom:4px; display:block;">📝 Relatório de Atendimento:</label>
+                        <textarea id="relatorio-${c.firebaseKey}" rows="2" placeholder="O que foi feito para solucionar o problema?" style="background:var(--dark-tecnico); color:white; border:1px solid #4b5263; font-size:14px; font-family:inherit;"></textarea>
+                        
+                        <button class="btn-acao btn-status-andamento" onclick="finalizarChamado('${c.firebaseKey}')">✅ Finalizar e Enviar Relatório</button>
+                    `;
+                } else {
+                    layoutAcao = `
+                        <div style="color:#98c379; font-weight:bold; font-size:0.9em; margin-top:10px; margin-bottom:5px;">✓ Atendimento Concluído</div>
+                        <div style="font-size:0.85em; color:#abb2bf; background:var(--dark-card); padding:10px; border-radius:6px; border:1px solid #2c313c; line-height: 1.4;">
+                            <div><b>Técnico:</b> ${c.tecnico}</div>
+                            <div style="margin-top:4px;"><b>Relatório Final:</b> ${c.relatorio}</div>
+                        </div>
+                    `;
+                }
+
+                alvo.innerHTML += `
+                    <div class="card-chamado">
+                        <strong>Cliente: ${c.nome} <span style="color:#61afef;">(ID: ${c.codigo})</span></strong>
+                        <div class="txt-descricao">${c.descricao}</div>
+                        <div style="margin: 8px 0;"><small style="color:#5c6370;">Entrada: ${c.data} | Status: ${c.status}</small></div>
+                        ${layoutAcao}
+                    </div>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
